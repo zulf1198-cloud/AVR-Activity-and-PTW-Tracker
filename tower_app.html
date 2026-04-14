@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Tower Activity Tracker</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#54d6ba;color:#1a3a33;font-family:'Segoe UI',sans-serif;font-size:13px;min-height:100vh;}
+.header{background:rgba(0,0,0,0.15);backdrop-filter:blur(4px);border-bottom:1px solid rgba(255,255,255,0.2);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.header-title{font-size:15px;font-weight:700;color:#fff;}
+.header-sub{font-size:10px;color:rgba(255,255,255,0.6);margin-top:1px;}
+.tabs{display:flex;gap:2px;flex-wrap:wrap;}
+.tab{padding:6px 14px;border:none;background:transparent;color:rgba(255,255,255,0.6);font-size:12px;cursor:pointer;border-radius:4px;}
+.tab.active{background:rgba(255,255,255,0.25);color:#fff;font-weight:600;}
+.tab:hover:not(.active){background:rgba(255,255,255,0.1);color:#fff;}
+.page{display:none;padding:12px 16px;}
+.page.active{display:block;}
+/* cards/surfaces */
+.card{background:rgba(255,255,255,0.25);border:1px solid rgba(255,255,255,0.35);border-radius:8px;padding:12px 14px;}
+.card-dark{background:rgba(0,0,0,0.12);border:1px solid rgba(0,0,0,0.1);border-radius:8px;padding:12px 14px;}
+/* legend */
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;align-items:center;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:10px;color:rgba(255,255,255,0.8);}
+.legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+/* date filter bar */
+.date-filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3);border-radius:8px;padding:10px 14px;}
+.date-filter-bar label{font-size:11px;color:#fff;font-weight:600;}
+.date-filter-bar input[type=date]{padding:6px 10px;background:rgba(255,255,255,0.3);border:1px solid rgba(255,255,255,0.4);border-radius:4px;color:#1a3a33;font-size:12px;outline:none;color-scheme:light;}
+.filter-btn{padding:6px 12px;border-radius:4px;border:1px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.2);color:#fff;font-size:11px;cursor:pointer;font-weight:600;}
+.filter-btn:hover{background:rgba(255,255,255,0.35);}
+.filter-btn.active-filter{background:rgba(255,255,255,0.5);color:#1a3a33;}
+/* towers */
+.towers-wrap{overflow-x:auto;padding-bottom:10px;}
+.towers-row{display:flex;gap:12px;align-items:flex-start;min-width:fit-content;}
+.tower-col{display:flex;flex-direction:column;align-items:center;}
+.tower-height{color:#fff;font-size:10px;font-weight:700;background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.3);padding:2px 8px;border-radius:2px;margin-bottom:2px;white-space:nowrap;}
+.crown{background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.3);display:flex;align-items:center;justify-content:center;height:26px;margin-bottom:1px;}
+.crown span{color:rgba(255,255,255,0.8);font-size:7px;font-weight:700;text-align:center;line-height:1.2;}
+.col-headers{display:flex;gap:1px;margin-bottom:1px;}
+.col-lbl-spacer{width:22px;flex-shrink:0;}
+.col-hdr{width:76px;height:16px;background:rgba(0,0,0,0.15);border:1px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.col-hdr span{font-size:8px;color:rgba(255,255,255,0.7);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+.floors{display:flex;flex-direction:column;gap:1px;}
+.floor-row{display:flex;align-items:center;gap:1px;cursor:pointer;}
+.floor-lbl{width:22px;height:20px;background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.floor-lbl span{color:rgba(255,255,255,0.8);font-size:7px;}
+.floor-lbl.gf{background:rgba(0,80,50,0.5);}
+.floor-lbl.gf span{color:#fff;font-weight:700;}
+.floor-lbl.bsmt{background:rgba(0,0,0,0.3);}
+.act-cell{width:76px;height:20px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;position:relative;}
+.act-cell.active{background:rgba(15,110,86,0.7);border-color:rgba(29,158,117,0.8);}
+.act-cell.dimmed{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.08);}
+.act-cell span.act-name{font-size:6.5px;color:rgba(255,255,255,0.3);text-align:center;line-height:1.1;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60px;}
+.act-cell.active span.act-name{color:#fff;}
+.floor-row.selected .act-cell{border-color:#fff;}
+.floor-row:hover .act-cell{filter:brightness(1.2);}
+.permit-bubble{position:absolute;top:1px;right:1px;width:8px;height:8px;border-radius:50%;border:1px solid rgba(0,0,0,0.3);cursor:pointer;z-index:2;}
+.permit-bubble:hover{transform:scale(1.4);}
+.permit-bubble.closed{opacity:0.3;filter:grayscale(0.7);}
+.tower-name{color:#fff;font-size:11px;font-weight:700;text-align:center;margin-top:5px;}
+.tower-sub{color:rgba(255,255,255,0.6);font-size:9px;text-align:center;}
+.extra-cols{display:flex;gap:3px;margin-top:4px;}
+.extra-col{font-size:8px;color:rgba(255,255,255,0.7);background:rgba(0,0,0,0.15);border:1px solid rgba(255,255,255,0.2);padding:2px 5px;border-radius:2px;}
+/* floor detail */
+.floor-detail{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3);border-radius:8px;padding:12px 14px;margin-top:12px;}
+.floor-detail h3{font-size:12px;font-weight:700;color:#fff;margin-bottom:10px;}
+.act-cards{display:flex;flex-wrap:wrap;gap:8px;}
+.act-card{background:rgba(255,255,255,0.25);border:1px solid rgba(255,255,255,0.3);border-left:3px solid #0F6E56;border-radius:4px;padding:8px 11px;min-width:160px;}
+.act-card .aname{font-size:11px;font-weight:600;color:#fff;margin-bottom:3px;}
+.act-card .acontractor{font-size:10px;color:rgba(255,255,255,0.7);margin-top:2px;}
+.act-card .adates{font-size:10px;color:#fff;margin-top:3px;font-weight:600;}
+.act-card .anote{font-size:10px;color:rgba(255,255,255,0.6);margin-top:2px;}
+.permit-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:12px;font-size:9px;font-weight:700;margin-top:5px;cursor:pointer;border:1px solid rgba(255,255,255,0.2);}
+.permit-tag.closed{opacity:0.5;text-decoration:line-through;}
+/* input form */
+.form-wrap{max-width:560px;}
+.info-box{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3);border-radius:6px;padding:10px 13px;margin-bottom:14px;font-size:12px;color:#fff;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.form-group{display:flex;flex-direction:column;}
+.form-group.full{grid-column:1/-1;}
+label{font-size:10px;color:rgba(255,255,255,0.8);margin-bottom:3px;text-transform:uppercase;letter-spacing:.05em;display:block;}
+select,input:not([type=date]):not([type=time]){padding:8px 10px;background:rgba(255,255,255,0.25);border:1px solid rgba(255,255,255,0.35);border-radius:4px;color:#1a3a33;font-size:12px;outline:none;width:100%;font-family:inherit;}
+input[type=date],input[type=time]{padding:8px 10px;background:rgba(255,255,255,0.25);border:1px solid rgba(255,255,255,0.35);border-radius:4px;color:#1a3a33;font-size:12px;outline:none;width:100%;font-family:inherit;color-scheme:light;}
+select option{background:#1a3a33;color:#eee;}
+.toggle-row{display:flex;gap:8px;}
+.tog-btn{flex:1;padding:9px;border-radius:4px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.6);font-size:12px;cursor:pointer;text-align:center;}
+.tog-btn.on{background:rgba(15,110,86,0.6);border-color:#1D9E75;color:#fff;font-weight:700;}
+.tog-btn.off{background:rgba(180,0,0,0.3);border-color:#E24B4A;color:rgba(255,255,255,0.8);}
+.permit-section{background:rgba(0,0,0,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:6px;padding:12px;margin-top:4px;}
+.permit-section-title{font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em;}
+.permit-types{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+.permit-type-btn{padding:5px 10px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);background:transparent;font-size:11px;cursor:pointer;font-weight:600;color:rgba(255,255,255,0.6);}
+.permit-type-btn.selected{opacity:1;color:#fff;}
+.current-entry{margin-top:10px;padding:8px 12px;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.2);border-radius:4px;font-size:11px;color:#fff;}
+.save-row{display:flex;align-items:center;gap:12px;margin-top:16px;}
+.btn-save{padding:9px 20px;background:rgba(15,110,86,0.7);border:1px solid #1D9E75;color:#fff;border-radius:4px;font-size:13px;cursor:pointer;font-weight:700;}
+.btn-save:hover{background:#0F6E56;}
+.saved-msg{font-size:12px;color:#fff;font-weight:700;}
+.err-msg{font-size:12px;color:#ffdddd;font-weight:600;}
+/* summary */
+.sum-filter{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+.sum-filter select,.sum-filter input[type=date]{width:auto;padding:6px 10px;font-size:12px;background:rgba(255,255,255,0.25);border:1px solid rgba(255,255,255,0.3);border-radius:4px;color:#1a3a33;outline:none;color-scheme:light;}
+.sum-section{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3);border-left:3px solid #0F6E56;border-radius:6px;padding:12px 14px;margin-bottom:10px;}
+.sum-tower-card{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.25);border-radius:4px;padding:8px 12px;min-width:150px;}
+.sum-tower-name{font-size:10px;font-weight:700;color:#fff;margin-bottom:6px;text-transform:uppercase;}
+.sum-floor-row{padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.15);}
+.sum-floor-row:last-child{border-bottom:none;}
+.sum-floor-lbl{font-size:11px;color:#fff;font-weight:600;}
+.sum-floor-meta{font-size:10px;color:rgba(255,255,255,0.6);margin-top:1px;}
+.sum-floor-dates{font-size:10px;color:#fff;margin-top:1px;font-weight:600;}
+/* PTW */
+.ptw-stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+.ptw-stat{background:rgba(255,255,255,0.2);border-radius:6px;padding:12px 14px;border-left:3px solid rgba(255,255,255,0.3);}
+.ptw-stat-num{font-size:22px;font-weight:700;line-height:1;color:#fff;}
+.ptw-stat-lbl{font-size:10px;color:rgba(255,255,255,0.7);margin-top:4px;text-transform:uppercase;letter-spacing:.05em;}
+.ptw-toolbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+.ptw-toolbar input,.ptw-toolbar select{padding:7px 10px;background:rgba(255,255,255,0.25);border:1px solid rgba(255,255,255,0.3);border-radius:4px;color:#1a3a33;font-size:12px;outline:none;}
+.ptw-toolbar select option{background:#1a3a33;color:#eee;}
+.ptw-toolbar input{flex:1;min-width:160px;}
+.ptw-btn{padding:7px 14px;border-radius:4px;border:1px solid rgba(255,255,255,0.3);background:transparent;color:rgba(255,255,255,0.8);font-size:12px;cursor:pointer;}
+.ptw-btn-primary{padding:7px 14px;border-radius:4px;border:1px solid rgba(255,255,255,0.4);background:rgba(24,95,165,0.6);color:#fff;font-size:12px;cursor:pointer;font-weight:600;}
+.ptw-btn-primary:hover{background:rgba(24,95,165,0.8);}
+.ptw-btn-danger{padding:7px 14px;border-radius:4px;border:1px solid rgba(226,75,74,0.5);background:transparent;color:#ffaaaa;font-size:12px;cursor:pointer;}
+.ptw-table{width:100%;border-collapse:collapse;background:rgba(255,255,255,0.15);border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,0.25);}
+.ptw-table th{padding:9px 12px;font-size:10px;font-weight:600;color:rgba(255,255,255,0.7);text-align:left;background:rgba(0,0,0,0.1);border-bottom:1px solid rgba(255,255,255,0.2);text-transform:uppercase;letter-spacing:.05em;}
+.ptw-table td{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,0.1);font-size:12px;vertical-align:middle;color:#fff;}
+.ptw-table tr:last-child td{border-bottom:none;}
+.ptw-table tr:hover td{background:rgba(255,255,255,0.1);cursor:pointer;}
+.ptw-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:600;}
+.ptw-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:2000;}
+.ptw-modal{background:#1a3a33;border-radius:8px;border:1px solid rgba(84,214,186,0.3);width:600px;max-width:95vw;max-height:90vh;overflow-y:auto;padding:24px;}
+.ptw-modal-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;}
+.ptw-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.ptw-form-full{grid-column:1/-1;}
+.ptw-label{font-size:10px;color:rgba(255,255,255,0.6);display:block;margin-bottom:3px;margin-top:10px;text-transform:uppercase;letter-spacing:.05em;}
+.ptw-input{width:100%;box-sizing:border-box;padding:8px 10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:4px;color:#eee;font-size:12px;outline:none;font-family:inherit;}
+.ptw-input[type=date],.ptw-input[type=time]{color-scheme:dark;}
+.ptw-input option{background:#1a3a33;}
+.ptw-textarea{width:100%;box-sizing:border-box;padding:8px 10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:4px;color:#eee;font-size:12px;outline:none;resize:vertical;line-height:1.6;min-height:70px;font-family:inherit;}
+.ptw-view-label{font-size:10px;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;}
+.ptw-view-val{font-size:12px;color:#eee;margin-bottom:10px;line-height:1.5;}
+.ptw-divider{border-top:1px solid rgba(255,255,255,0.15);margin:14px 0;}
+@keyframes ptw-pulse{0%,100%{opacity:1;}50%{opacity:0.6;}}
+.ptw-expiring{animation:ptw-pulse 1.5s infinite;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">&#127959; Tower Activity Tracker</div>
+    <div class="header-sub">5 Towers &middot; Live Activity Dashboard</div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="showPage('visual',this)">Tower View</button>
+    <button class="tab" onclick="showPage('input',this)">Contractor Input</button>
+    <button class="tab" onclick="showPage('summary',this)">Summary</button>
+  </div>
+</div>
+
+<div id="page-visual" class="page active"></div>
+
+<div id="page-input" class="page">
+  <div class="form-wrap">
+    <div class="info-box">Select tower, floor and activity. Set dates, mark active, and optionally issue a work permit.</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Tower</label><select id="f-tower" onchange="updateFloorOpts()"></select></div>
+      <div class="form-group"><label>Floor</label><select id="f-floor" onchange="refreshCurEntry()"></select></div>
+      <div class="form-group full"><label>Activity</label><select id="f-activity" onchange="refreshCurEntry()"></select></div>
+      <div class="form-group"><label>Start Date</label><input type="date" id="f-start"/></div>
+      <div class="form-group"><label>End Date</label><input type="date" id="f-end"/></div>
+      <div class="form-group full">
+        <label>Mark activity as</label>
+        <div class="toggle-row">
+          <button class="tog-btn on" id="tog-on" onclick="setActive(true)">Active on this floor</button>
+          <button class="tog-btn off" id="tog-off" onclick="setActive(false)">Remove activity</button>
+        </div>
+      </div>
+      <div class="form-group"><label>Contractor</label><select id="f-contractor" onchange="toggleCustom()"></select></div>
+      <div class="form-group" id="custom-wrap" style="display:none"><label>Contractor name</label><input id="f-custom" placeholder="Enter name"/></div>
+      <div class="form-group full"><label>Note (optional)</label><input id="f-note" placeholder="Remarks or comments..."/></div>
+      <div class="form-group full">
+        <label>Work Permit</label>
+        <div class="permit-section">
+          <div class="permit-section-title">Issue a work permit for this activity</div>
+          <div class="permit-types" id="permit-type-btns"></div>
+          <div id="permit-date-row" style="display:none;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">
+            <div class="form-group"><label>Permit Issue Date</label><input type="date" id="f-permit-issue"/></div>
+            <div class="form-group"><label>Valid Until</label><input type="date" id="f-permit-valid"/></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="current-entry" id="cur-entry" style="display:none"></div>
+    <div class="save-row">
+      <button class="btn-save" onclick="saveEntry()">Save</button>
+      <span class="saved-msg" id="saved-msg" style="display:none">Saved!</span>
+      <span class="err-msg" id="err-msg" style="display:none"></span>
+    </div>
+  </div>
+</div>
+
+<div id="page-summary" class="page"></div>
+
+<script>
+var TOWERS = [
+  {id:"T1",name:"Tower 1",sub:"Office Tower",      height:"175m",   floors:35,basements:["B3","B2","B1","LGF","LMF"],extra:["Podium"]},
+  {id:"T2",name:"Tower 2",sub:"WA Hotel Tower",    height:"173m",   floors:32,basements:["B3","B2","B1","LGF","LMF"],extra:[]},
+  {id:"T3",name:"Tower 3",sub:"Residential Tower", height:"180m",   floors:38,basements:["B3","B2","B1","LGF","LMF"],extra:["AGI Logistical Area"]},
+  {id:"T4",name:"Tower 4",sub:"Hotel Cy Tower",    height:"160m",   floors:31,basements:["B3","B2","B1","LGF","LMF"],extra:["Podium","Ball Room"]},
+  {id:"T5",name:"Tower 5",sub:"Hotel Cd Tower",    height:"177.57m",floors:34,basements:["B2","B1","LGF","LMF"],    extra:[]}
+];
+var ACT_GROUPS = {
+  "Structure":["Concrete Pouring","Slab Formwork Shuttering","Slab Formwork De-Shuttering","Column Shuttering","Column Deshuttering","Corewall Shuttering","Corewall Deshuttering","Corewall Formwork Jumping","Rebar Installation","Blockwork","Plastering","Waterproofing"],
+  "MEP":["Electrical Rough-in","Plumbing Rough-in","HVAC Ducting","Fire Fighting","Cable Tray"],
+  "Finishing":["Tiling","Paint","Joinery / Fit-out","False Ceiling","Flooring","Facade / Cladding","Glazing","Landscaping","Snagging"]
+};
+var ACTIVITIES = Object.keys(ACT_GROUPS).reduce(function(a,g){return a.concat(ACT_GROUPS[g]);},[]);
+var CONTRACTORS_T123 = ["Al Ghanim","BRC","Hourie","IMAR","DEPA","CNYB","Ahlia","KONE","Other"];
+var CONTRACTORS_T45  = ["Ahmadiah","UBC","DEPA","Al Mulla","Wuhan","KONE","Other"];
+var MAX_COLS = 3;
+
+var PERMIT_TYPES = [
+  {id:"none",       label:"No Permit",              color:"#555",    text:"#aaa"},
+  {id:"hot",        label:"Hot Work",               color:"#c0392b", text:"#fff"},
+  {id:"cold",       label:"Cold Work",              color:"#1a6fa8", text:"#fff"},
+  {id:"height",     label:"Working at Height",      color:"#d4a017", text:"#fff"},
+  {id:"confined",   label:"Confined Space",         color:"#7d3c98", text:"#fff"},
+  {id:"elec",       label:"Electrical",             color:"#e67e22", text:"#fff"},
+  {id:"load",       label:"Permit to Load",         color:"#2e86c1", text:"#fff"},
+  {id:"shuttering", label:"Permit to Shuttering",   color:"#1e8449", text:"#fff"},
+  {id:"deshutter",  label:"Permit to De-shutter",   color:"#117a65", text:"#fff"},
+  {id:"loadunload", label:"Permit to Load/Unload",  color:"#a04000", text:"#fff"}
+];
+var PERMIT_MAP = {};
+PERMIT_TYPES.forEach(function(p){ PERMIT_MAP[p.id] = p; });
+
+var PTW_TYPES    = ["Hot Work","Confined Space","Electrical","Working at Height","Permit to Load","Permit to Shuttering","Permit to De-shutter","Permit to Load/Unload"];
+var PTW_STATUSES = ["Draft","Pending Approval","Approved","Active","Closed","Rejected"];
+var PTW_RISKS    = ["Low","Medium","High","Critical"];
+var PTW_TYPE_ICON= {"Hot Work":"&#128293;","Confined Space":"&#11042;","Electrical":"&#9889;","Working at Height":"&#9650;","Permit to Load":"&#128230;","Permit to Shuttering":"&#128295;","Permit to De-shutter":"&#128292;","Permit to Load/Unload":"&#128666;"};
+var PTW_STATUS_STYLE = {
+  "Draft":            {bg:"rgba(255,255,255,0.15)",color:"#fff"},
+  "Pending Approval": {bg:"rgba(239,159,39,0.3)",  color:"#ffe0a0"},
+  "Approved":         {bg:"rgba(29,158,117,0.3)",  color:"#afffdd"},
+  "Active":           {bg:"rgba(55,138,221,0.3)",  color:"#aadeff"},
+  "Closed":           {bg:"rgba(122,111,187,0.3)", color:"#d5cfff"},
+  "Rejected":         {bg:"rgba(226,75,74,0.3)",   color:"#ffcccc"}
+};
+var PTW_RISK_STYLE = {
+  "Low":    {bg:"rgba(29,158,117,0.3)", color:"#afffdd"},
+  "Medium": {bg:"rgba(239,159,39,0.3)",color:"#ffe0a0"},
+  "High":   {bg:"rgba(200,100,50,0.3)",color:"#ffcca0"},
+  "Critical":{bg:"rgba(226,75,74,0.3)",color:"#ffcccc"}
+};
+var PTW_NEXT = {"Draft":"Pending Approval","Pending Approval":"Approved","Approved":"Active","Active":"Closed"};
+
+// STATE
+var DATA      = {};
+var selTower  = null, selFloor = null;
+var isActive  = true, selPermit = "none";
+var vizDate   = "";   // date filter for tower view
+
+var ptwPermits = [];
+var ptwModal   = null;
+var ptwSearch  = "", ptwFStatus = "All", ptwFType = "All";
+
+// HELPERS
+function KEY(t,f,a)  { return t+"||"+f+"||"+a; }
+function PKEY(t,f,a) { return "PTW||"+t+"||"+f+"||"+a; }
+function towerRows(t) {
+  var a = [];
+  for (var f=t.floors;f>=1;f--) a.push({lbl:String(f),type:"floor"});
+  a.push({lbl:"GF",type:"gf"});
+  t.basements.forEach(function(b){ a.push({lbl:b,type:"bsmt"}); });
+  return a;
+}
+function getContractors(tid){ return (tid==="T1"||tid==="T2"||tid==="T3")?CONTRACTORS_T123:CONTRACTORS_T45; }
+function floorActsAll(tid,flbl){ return ACTIVITIES.filter(function(a){ var e=DATA[KEY(tid,flbl,a)]; return e&&e.active===true; }); }
+function floorActsFiltered(tid,flbl){
+  if (!vizDate) return floorActsAll(tid,flbl);
+  return ACTIVITIES.filter(function(a){
+    var e=DATA[KEY(tid,flbl,a)];
+    if (!e||!e.active) return false;
+    var sd=e.startDate||"", ed=e.endDate||"";
+    return (!sd||sd<=vizDate)&&(!ed||ed>=vizDate);
+  });
+}
+function fmtDate(d){ if(!d)return""; var p=d.split("-"); return p[2]+"/"+p[1]+"/"+p[0]; }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function encodeId(s){ return s.replace(/[^a-zA-Z0-9]/g,"_"); }
+function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+
+// STORAGE — start clean (no seed data)
+function loadData(){
+  return new Promise(function(resolve){
+    try {
+      var r = window.storage && window.storage.get("tav_clean_v1");
+      if (r&&r.then) {
+        r.then(function(res){
+          if(res){ try{ var s=JSON.parse(res.value); if(s.__lastSavedDate!==todayISO()){DATA={};showResetBanner();}else{DATA=s;} }catch(e){DATA={};} }
+          resolve();
+        }).catch(function(){ resolve(); });
+      } else { resolve(); }
+    } catch(e){ resolve(); }
+  });
+}
+function persist(){
+  try{ DATA.__lastSavedDate=todayISO(); window.storage&&window.storage.set("tav_clean_v1",JSON.stringify(DATA)); }catch(e){}
+}
+function loadPTW(){
+  return new Promise(function(resolve){
+    try{
+      var r=window.storage&&window.storage.get("ptw_clean_v1");
+      if(r&&r.then){ r.then(function(res){ if(res){try{ptwPermits=JSON.parse(res.value);}catch(e){ptwPermits=[];}} resolve(); }).catch(function(){resolve();}); }
+      else{ resolve(); }
+    }catch(e){resolve();}
+  });
+}
+function persistPTW(){ try{window.storage&&window.storage.set("ptw_clean_v1",JSON.stringify(ptwPermits));}catch(e){} }
+
+function showResetBanner(){
+  var b=document.createElement("div");
+  b.style.cssText="position:fixed;top:0;left:0;right:0;background:#0F6E56;color:#fff;text-align:center;padding:10px 16px;font-size:13px;font-weight:600;z-index:9999;display:flex;align-items:center;justify-content:center;gap:12px;";
+  b.innerHTML="<span>New day — activities reset for "+new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+"</span><button onclick=\"this.parentNode.remove()\" style=\"background:rgba(255,255,255,0.2);border:none;color:#fff;padding:4px 10px;border-radius:4px;cursor:pointer;\">Dismiss</button>";
+  document.body.prepend(b);
+  setTimeout(function(){if(b.parentNode)b.remove();},6000);
+}
+
+// VISUAL PAGE
+function buildVisual(){
+  var pg=document.getElementById("page-visual");
+  var CROWN_W=22+MAX_COLS*77;
+
+  var html="<div class=\"legend\">";
+  html+="<div class=\"legend-item\"><div class=\"legend-dot\" style=\"background:rgba(15,110,86,0.8)\"></div>Activity active</div>";
+  html+="<div class=\"legend-item\"><div class=\"legend-dot\" style=\"background:rgba(255,255,255,0.15)\"></div>No activity</div>";
+  PERMIT_TYPES.forEach(function(p){ if(p.id!=="none") html+="<div class=\"legend-item\"><div class=\"legend-dot\" style=\"background:"+p.color+";border-radius:50%\"></div>"+p.label+"</div>"; });
+  html+="</div>";
+
+  // Date filter bar
+  html+="<div class=\"date-filter-bar\">";
+  html+="<label>Filter by date:</label>";
+  html+="<input type=\"date\" id=\"viz-date\" value=\""+esc(vizDate)+"\" onchange=\"vizDate=this.value;buildVisual()\" style=\"color-scheme:light\"/>";
+  html+="<button class=\"filter-btn"+(vizDate?" active-filter":"")+"\" onclick=\"vizDate='';document.getElementById('viz-date').value='';buildVisual()\">Show All</button>";
+  if(vizDate) html+="<span style=\"font-size:11px;color:#fff;font-weight:600;\">Showing activities active on: "+fmtDate(vizDate)+"</span>";
+  html+="</div>";
+
+  html+="<div class=\"towers-wrap\"><div class=\"towers-row\">";
+  TOWERS.forEach(function(tower){
+    var rows=towerRows(tower);
+    html+="<div class=\"tower-col\">";
+    html+="<div class=\"tower-height\">"+tower.height+"</div>";
+    html+="<div class=\"crown\" style=\"width:"+CROWN_W+"px\"><span>STEEL CROWN</span></div>";
+    html+="<div class=\"col-headers\"><div class=\"col-lbl-spacer\"></div>";
+    for(var c=0;c<MAX_COLS;c++) html+="<div class=\"col-hdr\"><span>Act "+(c+1)+"</span></div>";
+    html+="</div><div class=\"floors\" id=\"floors-"+tower.id+"\">";
+    rows.forEach(function(row){
+      var acts=floorActsFiltered(tower.id,row.lbl);
+      var allActs=floorActsAll(tower.id,row.lbl);
+      var lblCls=row.type==="gf"?"gf":row.type==="bsmt"?"bsmt":"";
+      var isSel=selTower===tower.id&&selFloor===row.lbl;
+      html+="<div class=\"floor-row"+(isSel?" selected":"")+"\" id=\"frow-"+tower.id+"-"+encodeId(row.lbl)+"\" onclick=\"clickFloor('"+tower.id+"','"+row.lbl+"')\">";
+      html+="<div class=\"floor-lbl "+lblCls+"\"><span>"+row.lbl+"</span></div>";
+      for(var c=0;c<MAX_COLS;c++){
+        var a=acts[c]||"";
+        var hasAnyButFiltered=(vizDate&&!a&&allActs[c]);
+        var ptw=a?DATA[PKEY(tower.id,row.lbl,a)]:null;
+        var ptype=(ptw&&ptw.type&&ptw.type!=="none")?PERMIT_MAP[ptw.type]:null;
+        var bubble=ptype?"<div class=\"permit-bubble"+(ptw.closed?" closed":"")+"\" style=\"background:"+ptype.color+"\" title=\""+ptype.label+(ptw.closed?" (Closed)":"")+"\" onclick=\"togglePermitClosed(event,'"+tower.id+"','"+row.lbl+"','"+esc(a)+"')\"></div>":"";
+        var cellCls="act-cell"+(a?" active":hasAnyButFiltered?" dimmed":"");
+        html+="<div class=\""+cellCls+"\" id=\"acell-"+tower.id+"-"+encodeId(row.lbl)+"-"+c+"\">";
+        html+="<span class=\"act-name\">"+esc(a)+"</span>"+bubble+"</div>";
+      }
+      html+="</div>";
+    });
+    html+="</div><div class=\"tower-name\">"+tower.name+"</div><div class=\"tower-sub\">"+tower.sub+"</div>";
+    if(tower.extra.length){ html+="<div class=\"extra-cols\">"; tower.extra.forEach(function(e){ html+="<div class=\"extra-col\">"+e+"</div>"; }); html+="</div>"; }
+    html+="</div>";
+  });
+  html+="</div></div><div id=\"floor-detail\"></div>";
+  pg.innerHTML=html;
+  renderDetail();
+}
+
+function togglePermitClosed(ev,tid,flbl,act){
+  ev.stopPropagation();
+  var pk=PKEY(tid,flbl,act);
+  if(DATA[pk]) DATA[pk].closed=!DATA[pk].closed;
+  persist();
+  var acts=floorActsFiltered(tid,flbl);
+  for(var c=0;c<MAX_COLS;c++) updateCell(tid,flbl,c,acts[c]||"");
+  if(selTower===tid&&selFloor===flbl) renderDetail();
+}
+
+function updateCell(tid,flbl,col,actName){
+  var el=document.getElementById("acell-"+tid+"-"+encodeId(flbl)+"-"+col);
+  if(!el) return;
+  var ptw=actName?DATA[PKEY(tid,flbl,actName)]:null;
+  var ptype=(ptw&&ptw.type&&ptw.type!=="none")?PERMIT_MAP[ptw.type]:null;
+  var bubble=ptype?"<div class=\"permit-bubble"+(ptw.closed?" closed":"")+"\" style=\"background:"+ptype.color+"\" title=\""+ptype.label+(ptw.closed?" (Closed)":"")+"\" onclick=\"togglePermitClosed(event,'"+tid+"','"+flbl+"','"+esc(actName)+"')\"></div>":"";
+  el.className="act-cell"+(actName?" active":"");
+  el.innerHTML="<span class=\"act-name\">"+esc(actName)+"</span>"+bubble;
+}
+
+function refreshFloorCells(tid,flbl){
+  var acts=floorActsFiltered(tid,flbl);
+  for(var c=0;c<MAX_COLS;c++) updateCell(tid,flbl,c,acts[c]||"");
+}
+
+function clickFloor(tid,flbl){
+  if(selTower===tid&&selFloor===flbl){selTower=null;selFloor=null;}
+  else{selTower=tid;selFloor=flbl;}
+  document.querySelectorAll(".floor-row").forEach(function(r){r.classList.remove("selected");});
+  if(selTower&&selFloor){ var el=document.getElementById("frow-"+selTower+"-"+encodeId(selFloor)); if(el)el.classList.add("selected"); }
+  renderDetail();
+}
+
+function renderDetail(){
+  var wrap=document.getElementById("floor-detail");
+  if(!wrap) return;
+  if(!selTower||!selFloor){wrap.innerHTML="";return;}
+  var tower=TOWERS.filter(function(t){return t.id===selTower;})[0];
+  var acts=vizDate?floorActsFiltered(selTower,selFloor):floorActsAll(selTower,selFloor);
+  var html="<div class=\"floor-detail\">";
+  html+="<h3>"+tower.name+" &mdash; Floor "+selFloor+" <span style=\"font-weight:400;font-size:11px;margin-left:8px;opacity:0.6\">"+acts.length+" active</span></h3>";
+  if(!acts.length){
+    html+="<div style=\"color:rgba(255,255,255,0.5);font-size:12px\">"+(vizDate?"No activities on "+fmtDate(vizDate)+" for this floor.":"No activities recorded.")+"</div>";
+  } else {
+    html+="<div class=\"act-cards\">";
+    acts.forEach(function(a){
+      var e=DATA[KEY(selTower,selFloor,a)];
+      var ptw=DATA[PKEY(selTower,selFloor,a)];
+      var ptype=(ptw&&ptw.type&&ptw.type!=="none")?PERMIT_MAP[ptw.type]:null;
+      html+="<div class=\"act-card\">";
+      html+="<div class=\"aname\">"+esc(a)+"</div>";
+      html+="<div class=\"acontractor\">"+esc(e.contractor)+"</div>";
+      html+="<div class=\"adates\">"+fmtDate(e.startDate)+" &rarr; "+fmtDate(e.endDate)+"</div>";
+      if(ptype){
+        html+="<div class=\"permit-tag"+(ptw.closed?" closed":"")+"\" style=\"background:"+ptype.color+"22;color:"+ptype.color+";border-color:"+ptype.color+"55\" onclick=\"togglePermitClosed(event,'"+selTower+"','"+selFloor+"','"+esc(a)+"')\">";
+        html+="<span style=\"width:6px;height:6px;border-radius:50%;background:"+ptype.color+";display:inline-block\"></span>";
+        html+=ptype.label+(ptw.closed?" &middot; CLOSED":" &middot; tap to close");
+        if(ptw.issueDate) html+=" &middot; Issued: "+fmtDate(ptw.issueDate);
+        if(ptw.validUntil) html+=" &middot; Valid until: "+fmtDate(ptw.validUntil);
+        html+="</div>";
+      }
+      if(e.note) html+="<div class=\"anote\">"+esc(e.note)+"</div>";
+      html+="</div>";
+    });
+    html+="</div>";
+  }
+  html+="</div>";
+  wrap.innerHTML=html;
+}
+
+// INPUT PAGE
+function buildInput(){
+  document.getElementById("f-tower").innerHTML=TOWERS.map(function(t){return "<option value=\""+t.id+"\">"+t.name+" &mdash; "+t.sub+"</option>";}).join("");
+  var as=document.getElementById("f-activity");
+  as.innerHTML=Object.keys(ACT_GROUPS).map(function(g){
+    return "<optgroup label=\""+g+"\">"+ACT_GROUPS[g].map(function(a){return "<option>"+a+"</option>";}).join("")+"</optgroup>";
+  }).join("");
+  document.getElementById("f-start").value=todayISO();
+  document.getElementById("f-end").value=todayISO();
+  document.getElementById("f-permit-issue").value=todayISO();
+  document.getElementById("f-permit-valid").value=todayISO();
+  buildPermitBtns();
+  updateFloorOpts();
+}
+
+function buildPermitBtns(){
+  var html="";
+  PERMIT_TYPES.forEach(function(p){
+    var isSel=selPermit===p.id;
+    var bg=(isSel&&p.id!=="none")?p.color:"transparent";
+    var col=isSel?"#fff":"rgba(255,255,255,0.6)";
+    var bdr=p.id!=="none"?p.color:"rgba(255,255,255,0.2)";
+    html+="<button class=\"permit-type-btn"+(isSel?" selected":"")+"\" style=\"color:"+col+";background:"+bg+";border-color:"+bdr+"\" onclick=\"setPermitType('"+p.id+"')\">"+p.label+"</button>";
+  });
+  document.getElementById("permit-type-btns").innerHTML=html;
+  document.getElementById("permit-date-row").style.display=selPermit!=="none"?"grid":"none";
+}
+
+function setPermitType(id){selPermit=id;buildPermitBtns();}
+
+function updateContractorList(){
+  var tid=document.getElementById("f-tower").value;
+  document.getElementById("f-contractor").innerHTML=getContractors(tid).map(function(c){return "<option>"+c+"</option>";}).join("");
+}
+function updateFloorOpts(){
+  var tid=document.getElementById("f-tower").value;
+  var tower=TOWERS.filter(function(t){return t.id===tid;})[0];
+  document.getElementById("f-floor").innerHTML=towerRows(tower).map(function(r){
+    var lbl=r.lbl==="GF"?"Ground Floor (GF)":(["LMF","LGF","B1","B2","B3"].indexOf(r.lbl)>=0?r.lbl:"Floor "+r.lbl);
+    return "<option value=\""+r.lbl+"\">"+lbl+"</option>";
+  }).join("");
+  updateContractorList();
+  refreshCurEntry();
+}
+function toggleCustom(){ document.getElementById("custom-wrap").style.display=document.getElementById("f-contractor").value==="Other"?"flex":"none"; }
+function setActive(val){
+  isActive=val;
+  document.getElementById("tog-on").className="tog-btn"+(val?" on":" off");
+  document.getElementById("tog-off").className="tog-btn"+(val?" off":" on");
+}
+function refreshCurEntry(){
+  var tid=document.getElementById("f-tower").value;
+  var flbl=document.getElementById("f-floor").value;
+  var act=document.getElementById("f-activity").value;
+  if(!tid||!flbl||!act) return;
+  var e=DATA[KEY(tid,flbl,act)];
+  var ptw=DATA[PKEY(tid,flbl,act)];
+  var wrap=document.getElementById("cur-entry");
+  if(e&&e.active){
+    wrap.style.display="block";
+    var ptype=(ptw&&ptw.type&&ptw.type!=="none")?PERMIT_MAP[ptw.type]:null;
+    var pStr=ptype?" &middot; <span style=\"color:"+ptype.color+";font-weight:700\">PTW: "+ptype.label+(ptw.closed?" (Closed)":"")+"</span>":"";
+    wrap.innerHTML="Active &middot; "+esc(e.contractor)+" &middot; "+fmtDate(e.startDate)+" &rarr; "+fmtDate(e.endDate)+pStr;
+    if(e.startDate) document.getElementById("f-start").value=e.startDate;
+    if(e.endDate)   document.getElementById("f-end").value=e.endDate;
+    if(ptw&&ptw.type){selPermit=ptw.type;buildPermitBtns();}
+    if(ptw&&ptw.issueDate)  document.getElementById("f-permit-issue").value=ptw.issueDate;
+    if(ptw&&ptw.validUntil) document.getElementById("f-permit-valid").value=ptw.validUntil;
+  } else { wrap.style.display="none"; }
+}
+
+function saveEntry(){
+  var tid=document.getElementById("f-tower").value;
+  var flbl=document.getElementById("f-floor").value;
+  var act=document.getElementById("f-activity").value;
+  var startDate=document.getElementById("f-start").value;
+  var endDate=document.getElementById("f-end").value;
+  var note=document.getElementById("f-note").value;
+  var errEl=document.getElementById("err-msg");
+  if(!startDate||!endDate){errEl.style.display="inline";errEl.textContent="Please set both start and end dates.";return;}
+  if(endDate<startDate){errEl.style.display="inline";errEl.textContent="End date must be after start date.";return;}
+  errEl.style.display="none";
+  var contractor=document.getElementById("f-contractor").value==="Other"?document.getElementById("f-custom").value:document.getElementById("f-contractor").value;
+  if(isActive){
+    var existing=floorActsAll(tid,flbl);
+    if(!DATA[KEY(tid,flbl,act)]||!DATA[KEY(tid,flbl,act)].active){
+      if(existing.length>=MAX_COLS){errEl.style.display="inline";errEl.textContent="Floor "+flbl+" already has "+MAX_COLS+" activities.";return;}
+    }
+    DATA[KEY(tid,flbl,act)]={active:true,contractor:contractor,note:note,startDate:startDate,endDate:endDate};
+    if(selPermit!=="none"){
+      var issueDate=document.getElementById("f-permit-issue").value;
+      var validUntil=document.getElementById("f-permit-valid").value;
+      var existPTW=DATA[PKEY(tid,flbl,act)];
+      DATA[PKEY(tid,flbl,act)]={type:selPermit,issueDate:issueDate,validUntil:validUntil,closed:(existPTW&&existPTW.closed)||false};
+    } else {
+      delete DATA[PKEY(tid,flbl,act)];
+    }
+  } else {
+    if(DATA[KEY(tid,flbl,act)]) DATA[KEY(tid,flbl,act)].active=false;
+  }
+  persist();
+  refreshCurEntry();
+  refreshFloorCells(tid,flbl);
+  if(selTower===tid&&selFloor===flbl) renderDetail();
+  var msg=document.getElementById("saved-msg");
+  msg.style.display="inline";
+  setTimeout(function(){msg.style.display="none";},2000);
+}
+
+// SUMMARY PAGE
+function buildSummary(){
+  var pg=document.getElementById("page-summary");
+  var rows=[];
+  TOWERS.forEach(function(t){
+    towerRows(t).forEach(function(r){
+      ACTIVITIES.forEach(function(a){
+        var e=DATA[KEY(t.id,r.lbl,a)];
+        var ptw=DATA[PKEY(t.id,r.lbl,a)];
+        if(e&&e.active) rows.push({activity:a,tower:t,floor:r.lbl,contractor:e.contractor,note:e.note,startDate:e.startDate,endDate:e.endDate,ptw:ptw||null});
+      });
+    });
+  });
+
+  var fTower=(document.getElementById("sum-f-tower")||{}).value||"";
+  var fAct=(document.getElementById("sum-f-act")||{}).value||"";
+  var fFrom=(document.getElementById("sum-f-from")||{}).value||"";
+  var fTo=(document.getElementById("sum-f-to")||{}).value||"";
+  var fTab=(document.getElementById("sum-tab-val")||{}).value||"activities";
+
+  var html="<input type=\"hidden\" id=\"sum-tab-val\" value=\""+fTab+"\">";
+  html+="<div style=\"display:flex;gap:4px;margin-bottom:14px;\">";
+  html+="<button class=\"tab"+(fTab==="activities"?" active":"")+"\" onclick=\"setSumTab('activities')\">Activities</button>";
+  html+="<button class=\"tab"+(fTab==="permits"?" active":"")+"\" onclick=\"setSumTab('permits')\">Permit to Work</button>";
+  html+="</div>";
+
+  // filters
+  html+="<div class=\"sum-filter\">";
+  html+="<select id=\"sum-f-tower\" onchange=\"buildSummary()\"><option value=\"\">All Towers</option>";
+  TOWERS.forEach(function(t){html+="<option value=\""+t.id+"\""+(fTower===t.id?" selected":"")+">"+t.name+"</option>";});
+  html+="</select>";
+  html+="<select id=\"sum-f-act\" onchange=\"buildSummary()\"><option value=\"\">All Activities</option>";
+  ACTIVITIES.forEach(function(a){html+="<option value=\""+esc(a)+"\""+(fAct===a?" selected":"")+">"+a+"</option>";});
+  html+="</select>";
+  html+="<input type=\"date\" id=\"sum-f-from\" value=\""+fFrom+"\" onchange=\"buildSummary()\" style=\"color-scheme:light\"/>";
+  html+="<input type=\"date\" id=\"sum-f-to\" value=\""+fTo+"\" onchange=\"buildSummary()\" style=\"color-scheme:light\"/>";
+  html+="<button onclick=\"clearSumFilters()\" style=\"padding:6px 12px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3);border-radius:4px;color:#fff;font-size:12px;cursor:pointer;\">Clear</button>";
+  html+="</div>";
+
+  var filtered=rows.filter(function(r){
+    if(fTower&&r.tower.id!==fTower) return false;
+    if(fAct&&r.activity!==fAct) return false;
+    if(fFrom&&r.startDate&&r.startDate<fFrom) return false;
+    if(fTo&&r.endDate&&r.endDate>fTo) return false;
+    return true;
+  });
+
+  html+="<div style=\"font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:12px;\">"+filtered.length+" entr"+(filtered.length===1?"y":"ies")+" found</div>";
+
+  if(fTab==="permits"){
+    // Collect all active permits from DATA
+    var permits=filtered.filter(function(r){return r.ptw&&r.ptw.type&&r.ptw.type!=="none";});
+    var openP=permits.filter(function(r){return !r.ptw.closed;});
+    var closedP=permits.filter(function(r){return r.ptw.closed;});
+
+    // Stat cards
+    html+="<div style=\"display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;\">";
+    html+="<div class=\"ptw-stat\"><div class=\"ptw-stat-num\">"+permits.length+"</div><div class=\"ptw-stat-lbl\">Total Permits</div></div>";
+    html+="<div class=\"ptw-stat\" style=\"border-left-color:#1D9E75\"><div class=\"ptw-stat-num\" style=\"color:#afffdd\">"+openP.length+"</div><div class=\"ptw-stat-lbl\">Open</div></div>";
+    html+="<div class=\"ptw-stat\" style=\"border-left-color:rgba(255,255,255,0.2)\"><div class=\"ptw-stat-num\" style=\"color:rgba(255,255,255,0.4)\">"+closedP.length+"</div><div class=\"ptw-stat-lbl\">Closed</div></div>";
+    html+="</div>";
+
+    if(!permits.length){
+      html+="<div style=\"color:rgba(255,255,255,0.4);padding:20px 0\">No work permits issued yet. Add them via Contractor Input.</div>";
+    } else {
+      // Group by permit type
+      PERMIT_TYPES.forEach(function(ptype){
+        if(ptype.id==="none") return;
+        var typeP=permits.filter(function(r){return r.ptw.type===ptype.id;});
+        if(!typeP.length) return;
+        var openCnt=typeP.filter(function(r){return !r.ptw.closed;}).length;
+        html+="<div class=\"sum-section\" style=\"border-left-color:"+ptype.color+";margin-bottom:12px\">";
+        html+="<div style=\"display:flex;align-items:center;gap:8px;margin-bottom:12px;\">";
+        html+="<div style=\"width:12px;height:12px;border-radius:50%;background:"+ptype.color+"\"></div>";
+        html+="<span style=\"font-size:13px;font-weight:700;color:#fff\">"+ptype.label+"</span>";
+        html+="<span style=\"font-size:10px;color:rgba(255,255,255,0.5);margin-left:4px\">"+typeP.length+" permit"+(typeP.length>1?"s":"")+" &middot; "+openCnt+" open</span>";
+        html+="</div>";
+        html+="<div style=\"display:flex;flex-wrap:wrap;gap:8px;\">";
+        typeP.forEach(function(r){
+          var statusColor=r.ptw.closed?"rgba(255,255,255,0.3)":"#afffdd";
+          var statusLabel=r.ptw.closed?"CLOSED":"OPEN";
+          html+="<div style=\"background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.2);border-top:3px solid "+ptype.color+";border-radius:4px;padding:10px 12px;min-width:160px;\">";
+          html+="<div style=\"font-size:11px;font-weight:700;color:#fff;margin-bottom:6px\">"+esc(r.tower.name)+" &mdash; Floor "+esc(r.floor)+"</div>";
+          html+="<div style=\"font-size:11px;color:rgba(255,255,255,0.7);margin-bottom:4px\">"+esc(r.activity)+"</div>";
+          html+="<div style=\"font-size:10px;color:rgba(255,255,255,0.5)\">"+esc(r.contractor)+"</div>";
+          if(r.ptw.issueDate)  html+="<div style=\"font-size:10px;color:rgba(255,255,255,0.6);margin-top:4px\">Issued: "+fmtDate(r.ptw.issueDate)+"</div>";
+          if(r.ptw.validUntil) html+="<div style=\"font-size:10px;color:rgba(255,255,255,0.6)\">Valid until: "+fmtDate(r.ptw.validUntil)+"</div>";
+          html+="<div style=\"font-size:10px;font-weight:700;color:"+statusColor+";margin-top:6px\">"+statusLabel+"</div>";
+          html+="</div>";
+        });
+        html+="</div></div>";
+      });
+    }
+
+  } else {
+    // Activities tab
+    if(!filtered.length){html+="<div style=\"color:rgba(255,255,255,0.4);padding:20px 0\">No activities match the filters.</div>";pg.innerHTML=html;return;}
+    var byAct={};
+    filtered.forEach(function(r){if(!byAct[r.activity])byAct[r.activity]=[];byAct[r.activity].push(r);});
+    Object.keys(byAct).forEach(function(act){
+      var entries=byAct[act];
+      var byTower={};
+      entries.forEach(function(r){if(!byTower[r.tower.id])byTower[r.tower.id]={tower:r.tower,floors:[]};byTower[r.tower.id].floors.push(r);});
+      html+="<div class=\"sum-section\"><div style=\"font-size:12px;font-weight:700;color:#fff;margin-bottom:10px\">"+esc(act)+" <span style=\"color:rgba(255,255,255,0.4);font-weight:400;font-size:10px\">"+entries.length+" floor"+(entries.length>1?"s":"")+"</span></div>";
+      html+="<div style=\"display:flex;flex-wrap:wrap;gap:10px\">";
+      Object.keys(byTower).forEach(function(tid){
+        var td=byTower[tid];
+        html+="<div class=\"sum-tower-card\"><div class=\"sum-tower-name\">"+esc(td.tower.name)+"</div>";
+        td.floors.forEach(function(f){
+          var ptype=(f.ptw&&f.ptw.type&&f.ptw.type!=="none")?PERMIT_MAP[f.ptw.type]:null;
+          html+="<div class=\"sum-floor-row\"><div class=\"sum-floor-lbl\">Floor "+esc(f.floor)+"</div>";
+          html+="<div class=\"sum-floor-meta\">"+esc(f.contractor)+"</div>";
+          html+="<div class=\"sum-floor-dates\">"+fmtDate(f.startDate)+" &rarr; "+fmtDate(f.endDate)+"</div>";
+          if(ptype) html+="<div style=\"font-size:9px;margin-top:3px;display:flex;align-items:center;gap:4px\"><span style=\"width:6px;height:6px;border-radius:50%;background:"+ptype.color+";display:inline-block\"></span><span style=\"color:"+ptype.color+"\">"+ptype.label+(f.ptw.closed?" &middot; Closed":"")+"</span></div>";
+          html+="</div>";
+        });
+        html+="</div>";
+      });
+      html+="</div></div>";
+    });
+  }
+  pg.innerHTML=html;
+}
+function setSumTab(tab){var el=document.getElementById("sum-tab-val");if(el)el.value=tab;buildSummary();}
+function clearSumFilters(){buildSummary();}
+
+// ROUTING
+function showPage(id,btn){
+  document.querySelectorAll(".page").forEach(function(p){p.classList.remove("active");});
+  document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active");});
+  document.getElementById("page-"+id).classList.add("active");
+  btn.classList.add("active");
+  if(id==="visual")  buildVisual();
+  if(id==="summary") buildSummary();
+}
+
+// BOOT
+(function init(){
+  loadData().then(function(){
+    return loadPTW();
+  }).then(function(){
+    buildVisual();
+    buildInput();
+  }).catch(function(e){
+    console.error("Init error:",e);
+    buildVisual();
+    buildInput();
+  });
+})();
+</script>
+</body>
+</html>
